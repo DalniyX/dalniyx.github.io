@@ -111,11 +111,61 @@
     return p.image || FALLBACK_IMG[groupOf(p)];
   }
 
+  /* ---------- настройки карточек (Студия → Карточки → Внешний вид) ----------
+     Порядок: настройки самого проекта (cardStyle, cardImageMode, cardEffects) → общие site.cardDefaults →
+     прежнее поведение. Если настроек нет вовсе, карточки выглядят ровно так, как до их появления.
+       cardStyle   — accordion | feature | minimal (у проекта «inherit»/пусто — берётся общий);
+       imageMode   — что показывать, когда у проекта нет своей картинки: none (ничего, типографическая
+                     карточка) | logo (логотип) | brand (логотип у релиза, лапа у остальных) |
+                     custom (свои картинки releaseImage / wipImage из настроек, иначе как brand);
+                     у проекта — none | logo | brand (cardImageMode);
+       effects     — noise, glitch, noAccess (есть только у карточек в разработке), ambient («glow» —
+                     цветное свечение карточки) и autoAccent («цвет из проекта»; выключен — нейтральный). */
+  var CARD_STYLES = { accordion: 1, feature: 1, minimal: 1 };
+  var IMAGE_MODES = { none: 1, logo: 1, brand: 1, custom: 1 };
+  function globalCardDefaults() {
+    var d = DX.site && DX.site.cardDefaults;
+    return d && typeof d === 'object' ? d : {};
+  }
+  function globalImageMode(d) {
+    if (IMAGE_MODES[d.imageMode]) return d.imageMode;
+    var rf = d.releaseFallback, wf = d.wipFallback;      // прежние поля, из которых Студия выводила режим
+    if (rf == null && wf == null) return 'brand';
+    if (rf === 'none' && wf === 'none') return 'none';
+    if (rf === 'logo' && wf === 'logo') return 'logo';
+    if (rf === 'logo' && wf === 'paw') return 'brand';
+    return 'custom';
+  }
+  function cardSettings(p) {
+    var d = globalCardDefaults(), ge = d.effects || {}, pe = p.cardEffects || {};
+    var eff = function (k) { return typeof pe[k] === 'boolean' ? pe[k] : (typeof ge[k] === 'boolean' ? ge[k] : true); };
+    var own = p.cardImageMode;
+    return {
+      d: d,
+      style: CARD_STYLES[p.cardStyle] ? p.cardStyle : (CARD_STYLES[d.cardStyle] ? d.cardStyle : 'accordion'),
+      mode: own === 'none' || own === 'logo' || own === 'brand' ? own : globalImageMode(d),
+      noise: eff('noise'), glitch: eff('glitch'), noAccess: eff('noAccess'), glow: eff('ambient'), accent: eff('autoAccent')
+    };
+  }
+  /* картинка по умолчанию для проекта без своей ('' — никакой); только для показа, в content.js не пишется */
+  function defaultArt(p, s) {
+    var rel = groupOf(p) === 'release';
+    if (s.mode === 'none') return '';
+    if (s.mode === 'logo') return FALLBACK_IMG.release;
+    if (s.mode === 'custom') {
+      var own = safeUrl(rel ? s.d.releaseImage : s.d.wipImage, 'image');
+      if (own) return own;
+    }
+    return FALLBACK_IMG[rel ? 'release' : 'wip'];
+  }
+  function cssUrl(u) { return String(u).replace(/'/g, '%27').replace(/\(/g, '%28').replace(/\)/g, '%29'); }
+
   /* index — позиция проекта в DX.projects (по ней клик находит данные),
      pos — порядковый номер среди ВИДИМЫХ карточек (его и показываем) */
   function cardHTML(p, lang, index, pos) {
+    var s = cardSettings(p);
     var title = esc(lang === 'en' && p.titleEn ? p.titleEn : p.title);
-    var style = p.cardStyle === 'feature' || p.cardStyle === 'minimal' ? p.cardStyle : 'accordion';
+    var style = s.style;
     var badge = '<span class="badge ' + (BADGE[p.status] || 'b-idea') + '">' +
       (p.status === 'release' ? '<span class="dot"></span>' : '') +
       esc(tr('status.' + p.status, lang)) + '</span>';
@@ -140,12 +190,23 @@
         '<p class="txt">' + esc(loc(p.text, lang)) + '</p>' + prog;
     }
     var cat = groupOf(p);
-    /* в покое — лапа, при наведении/раскрытии — кроссфейд на кота "no access"
-       (см. .ac-cat-paw/.ac-cat-noaccess в style.css) */
-    var noise = cat === 'wip' ? '<span class="ac-cat-art-wrap"><span class="ac-cat-paw" aria-hidden="true"></span><span class="ac-cat-noaccess" aria-hidden="true"></span></span>' +
-      '<span class="ac-noise" aria-hidden="true"></span><span class="ac-glitch-bar" aria-hidden="true"></span>' : '';
+    /* Картинка по умолчанию (когда своей нет) и эффекты — по настройкам карточек, см. выше.
+       WIP: в покое — лапа, при наведении/раскрытии — кроссфейд на кота "no access" (см. .ac-cat-paw/
+       .ac-cat-noaccess в style.css). У проекта со своей картинкой лапа остаётся прежней (кроме режима
+       «без изображения»). */
+    var art = p.image ? '' : defaultArt(p, s);
+    var wipArt = p.image ? (s.mode === 'none' ? '' : FALLBACK_IMG.wip) : art;
+    var pawStyle = wipArt && wipArt !== FALLBACK_IMG.wip ? ' style="background-image:url(\'' + cssUrl(wipArt) + '\')"' : '';
+    var catArt = cat === 'wip' && (wipArt || s.noAccess)
+      ? '<span class="ac-cat-art-wrap">' + (wipArt ? '<span class="ac-cat-paw"' + pawStyle + ' aria-hidden="true"></span>' : '') +
+        (s.noAccess ? '<span class="ac-cat-noaccess" aria-hidden="true"></span>' : '') + '</span>'
+      : '';
+    var noise = cat === 'wip'
+      ? catArt + (s.noise ? '<span class="ac-noise" aria-hidden="true"></span>' : '') +
+        (s.glitch ? '<span class="ac-glitch-bar" aria-hidden="true"></span>' : '')
+      : '';
     var img = p.image ? '<img class="ac-img" src="' + esc(p.image) + '" alt="" loading="lazy">' :
-      (cat === 'release' ? '<img class="ac-emblem" src="' + esc(effectiveProjectImage(p)) + '" alt="" loading="lazy">' : '');
+      (cat === 'release' && art ? '<img class="ac-emblem" src="' + esc(art) + '" alt="" loading="lazy">' : '');
     var inner = img +
       '<span class="ac-num">' + num2(pos + 1) + '</span>' +
       '<span class="ac-label">' + title + '</span>' +
@@ -156,8 +217,8 @@
        открывает модалку (см. openProjectModal() ниже); data-idx связывает
        карточку с DX.projects[idx] в обработчике клика. */
     var noOpen = (p.details && p.details.enabled) || p.href ? '' : ' no-open';
-    return '<button type="button" class="ac-col rv' + hasImg + styleClass + noOpen + '" data-idx="' + index +
-      '" data-cat="' + cat + '" data-accent="' + esc(p.accent) + '" style="--i:' + pos + '">' + inner + '</button>';
+    return '<button type="button" class="ac-col rv' + hasImg + styleClass + noOpen + (s.glow ? '' : ' no-glow') + '" data-idx="' + index +
+      '" data-cat="' + cat + '" data-accent="' + (s.accent ? esc(p.accent) : 'd') + '" style="--i:' + pos + '">' + inner + '</button>';
   }
 
   var grid = $('#grid');
@@ -288,7 +349,7 @@
      меньше. Уважает prefers-reduced-motion — тогда снега просто нет.
      Необязательный диапазон дат «ДД.ММ» — переход через Новый год (например
      01.12–15.01) обрабатывается отдельно, потому что конец диапазона меньше
-     начала по числу месяца. Оба поля пустые/некорректные — снег идёт всегда,
+     начала по числу месяца. Если диапазон не задан или некорректен — снег идёт всегда,
      пока включён общий переключатель. */
   function snowInRange(from, to) {
     var parse = function (s) {
@@ -301,46 +362,64 @@
     return f <= t ? (n >= f && n <= t) : (n >= f || n <= t);
   }
 
-  if (DX.site && DX.site.snow && !reduce && snowInRange(DX.site.snowFrom, DX.site.snowTo)) {
-    var snowCanvas = document.createElement('canvas');
+  var snowCanvas = null, snowCtx = null, flakes = [], snowFrame = 0, snowPreview = false;
+  function flakeCount() { return Math.max(24, Math.min(90, Math.round(innerWidth * innerHeight / 16000))); }
+  function makeFlake() {
+    return {
+      x: Math.random() * innerWidth, y: Math.random() * innerHeight - innerHeight,
+      r: 1 + Math.random() * 2.1, speed: .35 + Math.random() * .85,
+      drift: Math.random() * .7 - .35, phase: Math.random() * Math.PI * 2
+    };
+  }
+  function resizeSnow() {
+    if (!snowCanvas) return;
+    snowCanvas.width = innerWidth; snowCanvas.height = innerHeight;
+    var need = flakeCount();
+    while (flakes.length < need) flakes.push(makeFlake());
+    flakes.length = need;
+  }
+  function stopSnow() {
+    if (snowFrame) cancelAnimationFrame(snowFrame);
+    snowFrame = 0;
+    if (!snowCanvas) return;
+    removeEventListener('resize', resizeSnow);
+    snowCanvas.remove();
+    snowCanvas = snowCtx = null;
+    flakes = [];
+  }
+  function snowLoop() {
+    if (!snowCanvas) return;
+    snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+    snowCtx.fillStyle = 'rgba(255,255,255,.8)';
+    flakes.forEach(function (f) {
+      f.phase += .012;
+      f.x += Math.sin(f.phase) * f.drift;
+      f.y += f.speed;
+      if (f.y > innerHeight + 4) { f.y = -4; f.x = Math.random() * innerWidth; }
+      if (f.x > innerWidth + 4) f.x = -4; else if (f.x < -4) f.x = innerWidth + 4;
+      snowCtx.beginPath();
+      snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      snowCtx.fill();
+    });
+    snowFrame = requestAnimationFrame(snowLoop);
+  }
+  function renderSnow(preview) {
+    snowPreview = preview === true;
+    var enabled = DX.site && DX.site.snow && !reduce &&
+      (snowPreview || snowInRange(DX.site.snowFrom, DX.site.snowTo));
+    if (!enabled) { stopSnow(); return; }
+    if (snowCanvas) return;
+    snowCanvas = document.createElement('canvas');
     snowCanvas.id = 'snow';
     snowCanvas.setAttribute('aria-hidden', 'true');
     snowCanvas.style.cssText = 'position:fixed;inset:0;z-index:6;pointer-events:none';
     document.body.appendChild(snowCanvas);
-    var sctx = snowCanvas.getContext('2d');
-    var flakes = [];
-    function flakeCount() { return Math.max(24, Math.min(90, Math.round(innerWidth * innerHeight / 16000))); }
-    function makeFlake() {
-      return {
-        x: Math.random() * innerWidth, y: Math.random() * innerHeight - innerHeight,
-        r: 1 + Math.random() * 2.1, speed: .35 + Math.random() * .85,
-        drift: Math.random() * .7 - .35, phase: Math.random() * Math.PI * 2
-      };
-    }
-    function resizeSnow() {
-      snowCanvas.width = innerWidth; snowCanvas.height = innerHeight;
-      var need = flakeCount();
-      while (flakes.length < need) flakes.push(makeFlake());
-      flakes.length = need;
-    }
+    snowCtx = snowCanvas.getContext('2d');
     resizeSnow();
     addEventListener('resize', resizeSnow);
-    (function snowLoop() {
-      sctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
-      sctx.fillStyle = 'rgba(255,255,255,.8)';
-      flakes.forEach(function (f) {
-        f.phase += .012;
-        f.x += Math.sin(f.phase) * f.drift;
-        f.y += f.speed;
-        if (f.y > innerHeight + 4) { f.y = -4; f.x = Math.random() * innerWidth; }
-        if (f.x > innerWidth + 4) f.x = -4; else if (f.x < -4) f.x = innerWidth + 4;
-        sctx.beginPath();
-        sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        sctx.fill();
-      });
-      requestAnimationFrame(snowLoop);
-    })();
+    snowLoop();
   }
+  renderSnow(false);
 
   /* ---------- магнитные кнопки ----------
      Кнопка чуть тянется к курсору внутри своих границ — только на устройствах
@@ -618,15 +697,10 @@
     }, 30);
   });
 
-  /* ---------- закреплённая картинка в шапке ----------
+  /* ---------- первый экран со статичным кадром ----------
      .hero-fixed стоит position:fixed, #top — пустой распорщик той
-     же высоты, что и экран. Пока прокручивается #top, здесь:
-       - картинка едва заметно наезжает зумом (эффект Ken Burns);
-       - текст уезжает вверх и гаснет — быстрее, чем едет зум.
-     Когда #top прокручен целиком, секция #intro уже закрыла картинку
-     собой — дальше можно ничего не считать. Уважает
-     prefers-reduced-motion: тогда ни зума, ни угасания, картинка
-     просто стоит на месте. */
+     же высоты, что и экран. При прокрутке гаснет только подпись,
+     сам кадр остаётся неподвижным. */
   var heroBg = $('#heroBg');
   var heroSpacer = $('#top');
   var heroCopy = $('#heroCopy');
@@ -644,9 +718,6 @@
     function applyHeroScroll() {
       var y = clamp01(scrollY / (heroH || 1)) * heroH;
 
-      var zoomT = heroH ? y / heroH : 0;
-      heroBg.style.transform = 'scale(' + (1 + zoomT * 0.12).toFixed(4) + ')';
-
       var fadeT = clamp01(y / (heroH * 0.62 || 1));
       if (heroCopy) {
         heroCopy.style.opacity = (1 - fadeT).toFixed(3);
@@ -659,21 +730,6 @@
     applyHeroScroll();
     addEventListener('scroll', applyHeroScroll, { passive: true });
     addEventListener('resize', function () { measureHero(); applyHeroScroll(); });
-  }
-
-  /* ---------- фоновое видео шапки: пауза за кадром и при reduced-motion ---------- */
-  if (heroBg && heroBg.tagName === 'VIDEO') {
-    if (reduce) {
-      heroBg.pause();
-    } else {
-      var heroPlayObserver = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (entry.isIntersecting) heroBg.play().catch(function () {});
-          else heroBg.pause();
-        });
-      }, { threshold: 0.01 });
-      if (heroSpacer) heroPlayObserver.observe(heroSpacer);
-    }
   }
 
   /* ---------- диалоги: общий open/close, дальше только контент ---------- */
@@ -845,6 +901,410 @@
     if (pmCurrent && dlgEl && dlgEl.open) fillProjectModal(pmCurrent, document.documentElement.lang || 'ru');
   });
 
+  /* ======================= НОВОСТИ =======================
+     Отдельная страница news.html: полный список с фильтром и запись (news.html#<id>); главная использует
+     этот же источник для короткой ленты и выделенной последней новости.
+     Источник — DX.news из content.js (пишет Студия): id, type (release | update | note), date (ГГГГ-ММ-ДД),
+     projectId, version, cover, hidden (черновик), title / excerpt / body {ru,en} (body — лёгкий markdown),
+     cta {label, url, newTab} и secondary {label, url}. Черновики на сайт не попадают.
+     Если у новости есть projectId, цвет, иконку, картинку и название она берёт у проекта — в самой новости
+     они не дублируются. Без projectId (или если проект скрыт) новость самостоятельная. */
+  var NEWS_TYPES = { release: 1, update: 1, note: 1 };
+  var NEWS_BADGE = { release: 'b-live', update: 'b-wip', note: 'b-soon' };
+  var MONTHS_SHORT = {
+    ru: ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'],
+    en: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+  };
+  var MONTHS_LONG = {
+    ru: ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  };
+  /* запасные тексты — на случай, если в content.js ещё нет ключей news.* (например, старая копия данных) */
+  var NEWS_TEXT = {
+    ru: { 'news.cta': 'Подробнее', 'news.open': 'Открыть проект', 'news.prev': 'Предыдущая', 'news.next': 'Следующая',
+      'news.empty': 'Пока здесь тихо — релизы, обновления и заметки появятся позже.', 'news.untitled': 'Без названия',
+      'news.type.release': 'Релиз', 'news.type.update': 'Обновление', 'news.type.note': 'Заметка',
+      'news.all': 'Все новости' },
+    en: { 'news.cta': 'Read more', 'news.open': 'Open project', 'news.prev': 'Previous', 'news.next': 'Next',
+      'news.empty': 'Quiet here for now — releases, updates and notes will show up later.', 'news.untitled': 'Untitled',
+      'news.type.release': 'Release', 'news.type.update': 'Update', 'news.type.note': 'Note',
+      'news.all': 'All news' }
+  };
+  function tn(key, lang) { return tr(key, lang) || (NEWS_TEXT[lang] || NEWS_TEXT.ru)[key] || ''; }
+
+  var newsFilter = 'all';             // выбранный фильтр переживает перерисовку (смена языка)
+  var newsCurrentId = '';
+
+  /* ---------- безопасные адреса ----------
+     Ссылки — только http:, https: и mailto:. Картинки — http(s) или файлы своего сайта assets/…
+     (так их сохраняет Студия). javascript:, data:, vbscript:, //хост и всё остальное отбрасываются. */
+  function safeUrl(url, kind) {
+    var u = String(url == null ? '' : url).trim();
+    if (!u) return '';
+    var plain = u.replace(/[\u0000- \u007f-\u009f]+/g, '');
+    if (/^https?:\/\/[^\s]/i.test(plain)) return u;
+    if (kind === 'image') {
+      return /^assets\/[^\s"'<>\\()]+$/.test(plain) && plain.indexOf('..') < 0 ? plain : '';
+    }
+    return /^mailto:[^\s]/i.test(plain) ? u : '';
+  }
+  function unesc(s) {
+    return String(s).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+
+  /* ---------- текст новости: лёгкий markdown ----------
+     **жирный**, *курсив*, `код`, [ссылка](url), ![картинка](url), ## и ### заголовки, списки «- » и «1. »,
+     цитаты «> », блок кода ```, разделитель ---. Весь текст сначала экранируется, так что разметка из данных
+     не исполняется; во внутренней разметке нет ничего, кроме тегов, которые ставит этот код. */
+  function richInline(text) {
+    var codes = [];
+    var s = esc(text).replace(/`([^`\n]+)`/g, function (m, c) {
+      codes.push('<code>' + c + '</code>');
+      return '\u0000' + (codes.length - 1) + '\u0000';
+    });
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (m, alt, url) {
+      var u = safeUrl(unesc(url), 'image');
+      return u ? '<img class="nr-img" src="' + esc(u) + '" alt="' + alt + '" loading="lazy" decoding="async">' : '';
+    });
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, label, url) {
+      var u = safeUrl(unesc(url));
+      if (!u) return label;
+      return '<a href="' + esc(u) + '"' + (/^https?:/i.test(u) ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + label + '</a>';
+    });
+    return s.replace(/\u0000(\d+)\u0000/g, function (m, i) { return codes[+i]; });
+  }
+
+  function richText(src) {
+    var lines = String(src == null ? '' : src).replace(/\r\n?/g, '\n').split('\n');
+    var out = [], i = 0;
+    var blockStart = /^(#{1,4}\s|```|>\s?|\s*[-*]\s+|\s*\d+\.\s+|(---+|\*\*\*+)\s*$)/;
+    while (i < lines.length) {
+      var line = lines[i], m;
+      if (/^```/.test(line)) {
+        var code = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
+        i++;
+        out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>');
+        continue;
+      }
+      if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
+        var big = m[1].length <= 2;
+        out.push('<' + (big ? 'h4' : 'h5') + '>' + richInline(m[2].trim()) + '</' + (big ? 'h4' : 'h5') + '>');
+        i++;
+        continue;
+      }
+      if (/^(---+|\*\*\*+)\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+      if (/^>\s?/.test(line)) {
+        var quote = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) { quote.push(lines[i].replace(/^>\s?/, '')); i++; }
+        out.push('<blockquote><p>' + richInline(quote.join(' ')) + '</p></blockquote>');
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(line)) {
+        var ul = [];
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { ul.push(lines[i].replace(/^\s*[-*]\s+/, '')); i++; }
+        out.push('<ul>' + ul.map(function (t) { return '<li>' + richInline(t) + '</li>'; }).join('') + '</ul>');
+        continue;
+      }
+      if (/^\s*\d+\.\s+/.test(line)) {
+        var ol = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { ol.push(lines[i].replace(/^\s*\d+\.\s+/, '')); i++; }
+        out.push('<ol>' + ol.map(function (t) { return '<li>' + richInline(t) + '</li>'; }).join('') + '</ol>');
+        continue;
+      }
+      if (/^\s*$/.test(line)) { i++; continue; }
+      if (/^!\[[^\]]*\]\([^)\s]+\)\s*$/.test(line)) {          // строка из одной картинки — отдельный блок
+        var fig = richInline(line.trim());
+        if (fig) out.push('<figure>' + fig + '</figure>');
+        i++;
+        continue;
+      }
+      var para = [line];
+      i++;
+      while (i < lines.length && !/^\s*$/.test(lines[i]) && !blockStart.test(lines[i])) { para.push(lines[i]); i++; }
+      out.push('<p>' + richInline(para.join(' ')) + '</p>');
+    }
+    return out.join('\n');
+  }
+
+  /* ---------- данные записи ---------- */
+  function newsProjectOf(n) {
+    if (!n.projectId) return null;
+    var found = (DX.projects || []).filter(function (p) { return p.id === n.projectId; })[0];
+    return isPublic(found) ? found : null;       // скрытый проект на сайте не светится — запись остаётся самостоятельной
+  }
+  function newsType(n) { return NEWS_TYPES[n.type] ? n.type : 'note'; }
+  function newsDate(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+    if (!m || +m[2] < 1 || +m[2] > 12) return null;
+    return { y: m[1], m: +m[2] - 1, d: m[3], iso: m[1] + '-' + m[2] + '-' + m[3] };
+  }
+  function projectAccent(p) { return p ? (ACCENT_HEX[p.accent] || ACCENT_HEX.o) : ACCENT_HEX.o; }
+  function projectName(p, lang) { return lang === 'en' && p.titleEn ? p.titleEn : p.title; }
+  function iconSvg(p, size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + (p && p.accent === 'o' ? '#22150a' : '#0a0d11') +
+      '" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[p && p.icon] || ICONS.spark) + '</svg>';
+  }
+
+  /* публичные записи, новые сверху (при одинаковой дате — позже созданная выше) */
+  function newsPublic() {
+    var arr = [];
+    (DX.news || []).forEach(function (n, i) {
+      if (!n || typeof n !== 'object' || n.hidden === true) return;
+      arr.push({ n: n, i: i, id: String(n.id || ('n' + i)), type: newsType(n), p: newsProjectOf(n), date: newsDate(n.date) });
+    });
+    arr.sort(function (a, b) {
+      var da = a.date ? a.date.iso : '', db = b.date ? b.date.iso : '';
+      return da === db ? b.i - a.i : (da < db ? 1 : -1);
+    });
+    return arr;
+  }
+
+  /* Картинка записи: своя обложка → картинка проекта → стандартная картинка проекта по настройкам карточек →
+     иконка проекта → логотип сайта. Запасные варианты только для показа, в content.js они не пишутся. */
+  function newsMedia(e) {
+    var n = e.n, p = e.p;
+    var own = safeUrl(n.cover, 'image');
+    if (own) return { kind: 'img', src: own };
+    var pic = p && safeUrl(p.image, 'image');
+    if (pic) return { kind: 'img', src: pic };
+    if (p) {
+      var art = defaultArt(p, cardSettings(p));
+      return art ? { kind: 'emblem', src: art, paw: groupOf(p) !== 'release' && art === FALLBACK_IMG.wip } : { kind: 'icon' };
+    }
+    return { kind: 'emblem', src: FALLBACK_IMG.release };
+  }
+
+  function thumbHTML(e) {
+    var m = newsMedia(e);
+    if (m.kind === 'img') return '<span class="nv-thumb"><img src="' + esc(m.src) + '" alt="" loading="lazy" decoding="async"></span>';
+    if (m.kind === 'icon') return '<span class="nv-thumb nv-thumb--fb nv-thumb--ico">' + iconSvg(e.p, 26) + '</span>';
+    return '<span class="nv-thumb nv-thumb--fb"><img' + (m.paw ? ' class="nv-paw"' : '') + ' src="' + esc(m.src) + '" alt="" loading="lazy" decoding="async"></span>';
+  }
+
+  function newsRowHTML(e, lang, pos) {
+    var n = e.n, p = e.p;
+    var title = loc(n.title, lang) || tn('news.untitled', lang);
+    var excerpt = loc(n.excerpt, lang);
+    var dt = e.date;
+    var date = dt ? '<span class="nv-date"><b>' + dt.d + '</b><span>' + MONTHS_SHORT[lang === 'en' ? 'en' : 'ru'][dt.m] + '</span><span>' + dt.y + '</span></span>'
+      : '<span class="nv-date nv-date--none"></span>';
+    var meta = '<span class="nv-meta"><span class="nv-type">' + esc(tn('news.type.' + e.type, lang)) + '</span>' +
+      (p ? '<i></i><span class="nv-proj">' + esc(projectName(p, lang)) + '</span>' : '') + '</span>';
+    var foot = (p || n.version) ? '<span class="nv-foot">' +
+      (p ? '<span class="nv-ico" style="background:' + projectAccent(p) + '">' + iconSvg(p, 12) + '</span><span>' + esc(projectName(p, lang)) + '</span>' : '') +
+      (p && n.version ? '<i></i>' : '') + (n.version ? '<span>v' + esc(n.version) + '</span>' : '') + '</span>' : '';
+    return '<li class="nv-item" style="--i:' + Math.min(pos, 8) + '"><a class="nv-row t-' + e.type + '" data-nid="' + esc(e.id) +
+      '" href="#' + encodeURIComponent(e.id) + '" style="--np-acc:' + projectAccent(p) + '">' +
+      date + thumbHTML(e) +
+      '<span class="nv-main">' + meta + '<span class="nv-title">' + esc(title) + '</span>' +
+      (excerpt ? '<span class="nv-excerpt">' + esc(excerpt) + '</span>' : '') + foot + '</span>' +
+      '<span class="nv-arrow" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>' +
+      '</a></li>';
+  }
+
+  /* ---------- страница новостей (news.html) ----------
+     Список с фильтром по типу и полная запись живут на одной странице: запись открывается по адресу
+     news.html#<id>, «Все новости» возвращает к списку на то же место прокрутки. Кнопка «Назад» браузера работает
+     как обычно. Ссылка на новости в шапке главной показывается, только если есть публичные записи. */
+  var newsPage = $('#newsPage');
+  var nvList = $('#nvList'), nvFilters = $('#nvFilters');
+  var newsLinks = $$('[data-news-link]');
+  var newsView = 'list';              // 'list' | 'article'
+  var newsListScroll = 0;             // где был список, пока открыта запись
+
+  /* записи под текущим фильтром — именно по ним идут «Предыдущая / Следующая» */
+  function newsShown() {
+    var all = newsPublic();
+    return newsFilter === 'all' ? all : all.filter(function (e) { return e.type === newsFilter; });
+  }
+
+  function renderNews() {
+    var lang = document.documentElement.lang || 'ru';
+    var all = newsPublic();
+    var counts = { release: 0, update: 0, note: 0 };
+    all.forEach(function (e) { counts[e.type]++; });
+    var kinds = Object.keys(counts).filter(function (k) { return counts[k]; }).length;
+    if (newsFilter !== 'all' && !counts[newsFilter]) newsFilter = 'all';
+
+    /* на других страницах ссылка «Новости» нужна, только если есть что показать */
+    if (!newsPage) {
+      newsLinks.forEach(function (el) { el.style.display = all.length ? '' : 'none'; });
+    }
+    if (!nvList) return;
+
+    /* ряд фильтров нужен, только когда есть из чего выбирать (хотя бы два типа записей) */
+    if (nvFilters) {
+      nvFilters.hidden = kinds < 2;
+      $$('.nf-btn', nvFilters).forEach(function (b) {
+        var f = b.dataset.nf, on = f === newsFilter;
+        b.style.display = (f === 'all' || counts[f]) ? '' : 'none';
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    }
+
+    var rows = newsShown();
+    nvList.innerHTML = rows.length
+      ? rows.map(function (e, pos) { return newsRowHTML(e, lang, pos); }).join('')
+      : '<li class="nv-empty">' + esc(tn('news.empty', lang)) + '</li>';
+  }
+
+  function newsLinkHTML(url, label, cls, newTab) {
+    var u = safeUrl(url);
+    if (!u) return '';
+    var blank = newTab !== false && /^https?:/i.test(u);
+    return '<a class="btn ' + cls + '" href="' + esc(u) + '"' + (blank ? ' target="_blank" rel="noopener noreferrer"' : '') +
+      '><span>' + esc(label) + '</span>' + ARROW_SVG + '</a>';
+  }
+
+  var ARROW_L = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+  var ARROW_R = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+  function fillNewsArticle(e, lang) {
+    newsCurrentId = e.id;
+    var n = e.n, p = e.p;
+    var acc = projectAccent(p);
+    $('#nvArticleView').style.setProperty('--nm-acc', acc);
+
+    $('#naChips').innerHTML = '<span class="badge ' + NEWS_BADGE[e.type] + '">' + esc(tn('news.type.' + e.type, lang)) + '</span>' +
+      (p ? '<span class="na-proj-tag">' + esc(projectName(p, lang)) + '</span>' : '');
+    var dateEl = $('#naDate'), dt = e.date;
+    dateEl.textContent = dt ? (lang === 'en' ? MONTHS_LONG.en[dt.m] + ' ' + (+dt.d) + ', ' + dt.y : dt.d + ' ' + MONTHS_LONG.ru[dt.m] + ' ' + dt.y) : '';
+    if (dt) dateEl.setAttribute('datetime', dt.iso); else dateEl.removeAttribute('datetime');
+
+    var m = newsMedia(e), cover = $('#naCover');
+    cover.className = 'na-cover' + (m.kind === 'img' ? '' : ' na-cover--fb');
+    cover.innerHTML = m.kind === 'img' ? '<img src="' + esc(m.src) + '" alt="">'
+      : m.kind === 'icon' ? '<span class="na-glyph">' + iconSvg(p, 44) + '</span>'
+      : '<img class="na-emblem' + (m.paw ? ' na-emblem--paw' : '') + '" src="' + esc(m.src) + '" alt="">';
+
+    $('#naTitle').textContent = loc(n.title, lang) || tn('news.untitled', lang);
+    var lead = loc(n.excerpt, lang), leadEl = $('#naLead');
+    leadEl.textContent = lead;
+    leadEl.style.display = lead ? '' : 'none';
+
+    /* компактная строка проекта: значок, название, версия записи, платформы и цена проекта, ссылка на проект */
+    var projEl = $('#naProj'), chips = [];
+    if (n.version) chips.push('v' + esc(n.version));
+    if (p && p.details) {
+      var plat = loc(p.details.platforms, lang), price = loc(p.details.price, lang);
+      if (plat) chips.push(esc(plat));
+      if (price) chips.push(esc(price));
+    }
+    var projUrl = p ? safeUrl((p.details && p.details.externalUrl) || p.href) : '';
+    var projHTML = (p ? '<span class="na-proj-name"><span class="nv-ico" style="background:' + acc + '">' + iconSvg(p, 14) + '</span>' + esc(projectName(p, lang)) + '</span>' : '') +
+      chips.map(function (c) { return '<span class="na-chip">' + c + '</span>'; }).join('') +
+      (projUrl ? '<a class="na-open" href="' + esc(projUrl) + '"' + (/^https?:/i.test(projUrl) ? ' target="_blank" rel="noopener noreferrer"' : '') + '><span>' +
+        esc(tn('news.open', lang)) + '</span>' + ARROW_SVG + '</a>' : '');
+    projEl.innerHTML = projHTML;
+    projEl.style.display = projHTML ? '' : 'none';
+
+    var body = richText(loc(n.body, lang)), textEl = $('#naText');
+    textEl.innerHTML = body;
+    textEl.style.display = body ? '' : 'none';
+
+    var cta = n.cta || {}, sec = n.secondary || {};
+    var ctaHTML = newsLinkHTML(cta.url, loc(cta.label, lang) || tn('news.cta', lang), 'btn-primary', cta.newTab) +
+      newsLinkHTML(sec.url, loc(sec.label, lang) || tn('news.cta', lang), 'btn-ghost', sec.newTab);
+    var ctaEl = $('#naCta');
+    ctaEl.innerHTML = ctaHTML;                     // кнопки есть только у записей с рабочим адресом
+    ctaEl.style.display = ctaHTML ? '' : 'none';
+
+    /* соседние записи — по текущему фильтру (запись открыта из списка, значит она в нём есть) */
+    var list = newsShown(), idx = -1;
+    list.forEach(function (x, k) { if (x.id === e.id) idx = k; });
+    if (idx < 0) { list = newsPublic(); list.forEach(function (x, k) { if (x.id === e.id) idx = k; }); }
+    var step = function (delta, key, arrow) {
+      var t = list[idx + delta];
+      if (!t) return '<span></span>';
+      var head = '<small>' + (delta < 0 ? arrow + '<span>' + esc(tn(key, lang)) + '</span>' : '<span>' + esc(tn(key, lang)) + '</span>' + arrow) + '</small>';
+      return '<a class="na-step na-step--' + (delta < 0 ? 'prev' : 'next') + '" href="#' + encodeURIComponent(t.id) + '">' + head +
+        '<b>' + esc(loc(t.n.title, lang) || tn('news.untitled', lang)) + '</b></a>';
+    };
+    var navEl = $('#naNav');
+    navEl.innerHTML = list.length > 1 ? step(-1, 'news.prev', ARROW_L) + step(1, 'news.next', ARROW_R) : '';
+    navEl.style.display = list.length > 1 ? '' : 'none';
+  }
+
+  /* заголовок вкладки: у записи — её название, у списка — «Новости — DalniyX» из словаря */
+  function setNewsTitle(e, lang) {
+    if (e) document.title = (loc(e.n.title, lang) || tn('news.untitled', lang)) + ' — ' + ((DX.site && DX.site.brand) || 'DalniyX');
+    else if (tr('news.title', lang)) document.title = tr('news.title', lang);
+  }
+
+  function showNewsList() {
+    var lang = document.documentElement.lang || 'ru';
+    var was = newsView === 'article', leftId = newsCurrentId;
+    newsView = 'list';
+    $('#nvArticleView').hidden = true;
+    $('#nvListView').hidden = false;
+    setNewsTitle(null, lang);
+    if (!was) return;
+    scrollTo(0, newsListScroll);                     // вернулись из записи — на то же место, фокус на её строке
+    var row = $$('.nv-row', nvList).filter(function (r) { return r.dataset.nid === leftId; })[0];
+    if (row) row.focus({ preventScroll: true });
+  }
+
+  function showNewsArticle(e) {
+    var lang = document.documentElement.lang || 'ru';
+    newsView = 'article';
+    $('#nvListView').hidden = true;
+    $('#nvArticleView').hidden = false;
+    fillNewsArticle(e, lang);
+    setNewsTitle(e, lang);
+    scrollTo(0, 0);
+    $('#naTitle').focus({ preventScroll: true });
+  }
+
+  function newsRoute() {
+    var id = '';
+    try { id = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (err) { id = ''; }
+    var e = id ? newsPublic().filter(function (x) { return x.id === id; })[0] : null;
+    if (e) showNewsArticle(e); else showNewsList();
+  }
+
+  /* смена языка: перерисовать открытый вид на месте — без прокрутки и без перевода фокуса */
+  function refreshNewsView() {
+    var lang = document.documentElement.lang || 'ru';
+    if (newsView !== 'article') { setNewsTitle(null, lang); return; }
+    var e = newsPublic().filter(function (x) { return x.id === newsCurrentId; })[0];
+    if (!e) { newsRoute(); return; }                // запись пропала (правка в Студии) — к списку
+    fillNewsArticle(e, lang);
+    setNewsTitle(e, lang);
+  }
+
+  if (newsPage) {
+    addEventListener('scroll', function () { if (newsView === 'list') newsListScroll = scrollY; }, { passive: true });
+    $$('.nf-btn', nvFilters).forEach(function (b) {
+      b.addEventListener('click', function () { newsFilter = b.dataset.nf; renderNews(); });
+    });
+    $('#naBack').addEventListener('click', function (ev) {
+      ev.preventDefault();
+      if (location.hash) history.pushState(null, '', location.pathname + location.search);   // адрес без #, перезагрузки нет
+      newsRoute();
+    });
+    addEventListener('hashchange', newsRoute);
+    /* ← → листают записи (Escape не нужен — это не окно) */
+    document.addEventListener('keydown', function (ev) {
+      if (newsView !== 'article' || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      var tag = (ev.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || ev.target.isContentEditable) return;
+      var a = $('.na-step--' + (ev.key === 'ArrowLeft' ? 'prev' : 'next'));
+      if (a) { ev.preventDefault(); location.hash = a.getAttribute('href'); }
+    });
+    renderNews();
+    newsRoute();
+    document.addEventListener('langchange', function () { renderNews(); refreshNewsView(); });
+  } else {
+    renderNews();
+    document.addEventListener('langchange', renderNews);
+  }
+
   /* ---------- предпросмотр из Студии ----------
      Студия открывает сайт у себя в iframe с ?studio-preview и передаёт сюда
      свои ТЕКУЩИЕ (ещё не сохранённые) данные — так правки видно до сохранения
@@ -857,6 +1317,7 @@
       show: function (data) {
         if (pmCurrent) pmCurrent = data.projects[DX.projects.indexOf(pmCurrent)] || null;
         DX = window.DX = data;
+        renderSnow(true);
         if (window.DXi18n) {
           window.DXi18n.setDict(data.t);
           window.DXi18n.apply(document.documentElement.lang || 'ru');

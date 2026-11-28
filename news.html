@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новости — DalniyX</title>
+<meta name="description" content="Релизы, обновления и заметки о проектах DalniyX.">
+<meta name="theme-color" content="#08090c">
+<!-- Адреса canonical/og:url/og:image — абсолютные; при переезде на свой домен поменять dalniyx.github.io здесь и в index.html. -->
+<link rel="canonical" href="https://dalniyx.github.io/news.html">
+<meta property="og:title" content="Новости — DalniyX">
+<meta property="og:description" content="Релизы, обновления и заметки о проектах DalniyX.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DalniyX">
+<meta property="og:url" content="https://dalniyx.github.io/news.html">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://dalniyx.github.io/assets/img/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="DalniyX — небольшие приложения для тех, кто создаёт истории">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://dalniyx.github.io/assets/img/og-image.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/style.css?v=20261123a">
+<script>setTimeout(function(){document.documentElement.classList.add("ready")},1500);</script>
+</head>
+<body data-page="news" data-meta="news">
+<div class="bg-glow"></div>
+<div class="bg-grid"></div>
+<div class="progress-top"></div>
+
+<!-- ============ ШАПКА ============ -->
+<header>
+  <div class="wrap">
+    <div class="bar">
+      <a class="brand" href="index.html">
+        <img class="brand-icon" src="assets/img/brand-icon.png" alt="" width="40" height="40">
+        <span class="brand-text">
+          <span class="brand-name">Dalniy<span class="x">X</span><i class="cursor" aria-hidden="true"></i></span>
+          <span class="brand-sub">Developer</span>
+        </span>
+      </a>
+
+      <nav class="links" id="nav">
+        <a href="index.html" data-t="nav.home">Главная</a>
+        <a href="index.html#projects" data-t="nav.projects">Проекты</a>
+        <a href="news.html" class="active" aria-current="page" data-t="nav.news">Новости</a>
+        <a href="index.html#about" data-t="nav.about">Обо мне</a>
+        <a href="index.html#contact" data-t="nav.contact">Контакты</a>
+      </nav>
+
+      <div class="bar-right">
+        <div class="lang" id="lang" data-lang="ru">
+          <span class="knob"></span>
+          <button type="button" data-lang-set="ru">RU</button>
+          <button type="button" data-lang-set="en">EN</button>
+        </div>
+        <a class="btn btn-primary btn-sm nav-support" href="#" data-support data-t="nav.support">Поддержать</a>
+        <button class="burger" id="burger" data-t-aria="a11y.menu" aria-label="Меню" aria-expanded="false"><i></i><i></i><i></i></button>
+      </div>
+    </div>
+
+    <div class="mobile" id="mobile">
+      <div class="mobile-inner">
+        <a href="index.html#projects" data-t="nav.projects">Проекты</a>
+        <a href="news.html" aria-current="page" data-t="nav.news">Новости</a>
+        <a href="index.html#about" data-t="nav.about">Обо мне</a>
+        <a href="index.html#contact" data-t="nav.contact">Контакты</a>
+        <button type="button" data-support data-t="nav.support">Поддержать</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ НОВОСТИ ============
+     Отдельная страница: список с фильтром (#nvListView) и полная запись (#nvArticleView) на одном адресе —
+     запись открывается по news.html#<id>. Всё рисует assets/app.js из DX.news (assets/content.js,
+     правится в Студии → Новости); отдельных файлов на каждую новость нет. -->
+<main class="slide news-page" id="newsPage">
+  <div class="wrap np-wrap">
+
+    <section id="nvListView">
+      <div class="sec-head nv-head">
+        <div>
+          <p class="eyebrow rv"><span data-t="home.nv.eyebrow">новости</span></p>
+          <h1 class="grad rv" data-t="home.nv.h2">Что нового</h1>
+          <p class="sub rv" data-t="home.nv.sub">Релизы, обновления и заметки о проектах.</p>
+        </div>
+      </div>
+
+      <div class="nv-filters rv" id="nvFilters" role="group" data-t-aria="news.filterAria" aria-label="Фильтр новостей" hidden>
+        <button type="button" class="nf-btn on" data-nf="all" aria-pressed="true" data-t="news.f.all">Все</button>
+        <button type="button" class="nf-btn" data-nf="release" aria-pressed="false" data-t="news.f.release">Релизы</button>
+        <button type="button" class="nf-btn" data-nf="update" aria-pressed="false" data-t="news.f.update">Обновления</button>
+        <button type="button" class="nf-btn" data-nf="note" aria-pressed="false" data-t="news.f.note">Заметки</button>
+      </div>
+
+      <!-- Строки рисует assets/app.js -->
+      <ol class="nv-list" id="nvList"></ol>
+    </section>
+
+    <article class="na" id="nvArticleView" hidden>
+      <div class="na-top">
+        <a class="na-back" id="naBack" href="news.html">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span data-t="news.all">Все новости</span>
+        </a>
+        <time class="na-date" id="naDate"></time>
+      </div>
+      <div class="na-chips" id="naChips"></div>
+      <div class="na-cover" id="naCover"></div>
+      <h1 class="na-title" id="naTitle" tabindex="-1"></h1>
+      <p class="na-lead" id="naLead"></p>
+      <div class="na-proj" id="naProj"></div>
+      <div class="na-text nr" id="naText"></div>
+      <div class="na-cta" id="naCta"></div>
+      <div class="na-nav" id="naNav"></div>
+    </article>
+
+  </div>
+</main>
+
+<!-- ============ ПОДВАЛ ============ -->
+<footer>
+  <div class="wrap site-foot">
+    <div style="display:flex;align-items:center;gap:11px">
+      <span>© <span data-year></span> DalniyX</span>
+    </div>
+    <div class="links">
+      <a href="index.html#projects" data-t="nav.projects">Проекты</a>
+      <a href="https://github.com/dalniyx" data-link="github" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://t.me/dalniyx" data-link="telegram" target="_blank" rel="noopener">Telegram</a>
+    </div>
+  </div>
+</footer>
+
+<button class="to-top" id="toTop" type="button" aria-label="Наверх" data-t-aria="a11y.toTop">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+</button>
+
+<!-- ============ МОДАЛКА ПОДДЕРЖКИ ============
+     ВНИМАНИЕ: ссылки ниже — заготовки, подставьте свои адреса. -->
+<dialog class="support" id="support" aria-label="Support">
+  <div class="support-box">
+    <h3 data-t="support.title">Поддержать проекты</h3>
+    <p class="note" data-t="support.note">Любая сумма — это ещё один вечер разработки. Выберите удобный способ:</p>
+    <div class="support-list">
+      <a class="support-item" href="https://boosty.to/dalniyx" data-link="boosty" target="_blank" rel="noopener">
+        <span class="ico o sm br-boosty" style="width:38px;height:38px;border-radius:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13.4 2 6.3 13.6h4.5L9.5 22l8.2-12.2h-4.9L13.4 2z"/></svg></span>
+        <span><b>Boosty</b><small data-t="support.boostySub">регулярная поддержка</small></span>
+        <span class="go">→</span>
+      </a>
+      <a class="support-item" data-link="patreon" target="_blank" rel="noopener">
+        <span class="ico p sm br-patreon" style="width:38px;height:38px;border-radius:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><circle cx="14.8" cy="9.4" r="5.6"/><rect x="3.4" y="3.8" width="3.8" height="16.4" rx="1.3"/></svg></span>
+        <span><b>Patreon</b><small data-t="support.patreonSub">регулярная поддержка</small></span>
+        <span class="go">→</span>
+      </a>
+      <a class="support-item" href="https://www.donationalerts.com/r/dalniyx" data-link="donationalerts" target="_blank" rel="noopener">
+        <span class="ico v sm br-da" style="width:38px;height:38px;border-radius:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 3a5 5 0 0 0-5 5v3.2c0 .9-.3 1.7-.9 2.4l-1.2 1.8c-.5.6-.1 1.6.7 1.6h12.8c.8 0 1.2-1 .7-1.6l-1.2-1.8c-.6-.7-.9-1.5-.9-2.4V8a5 5 0 0 0-5-5zM10 18.4a2 2 0 0 0 4 0h-4z"/></svg></span>
+        <span><b>DonationAlerts</b><small data-t="support.daSub">разовый донат</small></span>
+        <span class="go">→</span>
+      </a>
+      <a class="support-item" data-link="tbank" target="_blank" rel="noopener">
+        <span class="ico y sm br-tbank" style="width:38px;height:38px;border-radius:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.4 4.4 4.9v6.3c0 4.7 3 8.5 7.6 10.4 4.6-1.9 7.6-5.7 7.6-10.4V4.9L12 2.4z" fill="#1b1b1b"/><path d="M8.1 8.1h7.8v2.2h-2.8v6.3h-2.2v-6.3H8.1z" fill="#ffdd2d"/></svg></span>
+        <span><b>Т-Банк</b><small data-t="support.tbankSub">сбор картой, без регистрации</small></span>
+        <span class="go">→</span>
+      </a>
+      <a class="support-item" data-link="cloudtips" target="_blank" rel="noopener">
+        <span class="ico g sm br-ct" style="width:38px;height:38px;border-radius:11px"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7.6 18.2a4.6 4.6 0 0 1-.7-9.1 6.1 6.1 0 0 1 11.6 1.7 3.7 3.7 0 0 1-.9 7.4H7.6z"/></svg></span>
+        <span><b>CloudTips</b><small data-t="support.ctSub">картой, без регистрации</small></span>
+        <span class="go">→</span>
+      </a>
+    </div>
+    <button class="support-close" data-close data-t="support.close">закрыть</button>
+  </div>
+</dialog>
+
+<script src="assets/content.js?v=20261123a" defer></script>
+<script src="assets/i18n.js?v=20261123a" defer></script>
+<script src="assets/app.js?v=20261123a" defer></script>
+</body>
+</html>

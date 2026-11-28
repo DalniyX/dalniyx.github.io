@@ -30,7 +30,20 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/style.css?v=20261003b">
+<link rel="stylesheet" href="assets/style.css?v=20261123a">
+<script>
+  // Концепты из локального предпросмотра меняют только оформление.
+  // Без параметра ?concept= сайт подключается как обычно.
+  (function(){
+    var allowed=['cinema','editorial','gallery','atelier','poster','digital'];
+    var concept=new URLSearchParams(location.search).get('concept');
+    if(!allowed.includes(concept))return;
+    document.documentElement.dataset.concept=concept;
+    var link=document.createElement('link');
+    link.rel='stylesheet';link.href='studio/concepts/skins.css?v=20261123';
+    document.head.appendChild(link);
+  })();
+</script>
 <script>setTimeout(function(){document.documentElement.classList.add("ready")},1500);</script>
 <style>
   /* стили, нужные только главной */
@@ -44,7 +57,7 @@
      нужна только у неё самой перед #projects, см. .marquee ниже. */
   #top{min-height:100svh;background:transparent}
   .hero-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#090b0f;
-    filter:brightness(.9);transform-origin:center center;will-change:transform}
+    filter:brightness(.9)}
   .hero-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:
     linear-gradient(180deg,rgba(8,9,12,.4) 0%,rgba(8,9,12,.05) 28%,rgba(8,9,12,.25) 68%,rgba(8,9,12,.85) 100%),
     linear-gradient(90deg,rgba(8,9,12,.65) 0%,rgba(8,9,12,.25) 42%,rgba(8,9,12,.02) 66%)}
@@ -67,7 +80,6 @@
   h1.title{margin:0;font-size:clamp(3rem,7.4vw,5.2rem);line-height:.95;letter-spacing:-.055em}
   h1.title .x{color:var(--acc)}
   .title-sub{display:block;margin-top:18px;font-size:clamp(1.35rem,3vw,2.15rem);line-height:1.2;letter-spacing:-.04em;font-weight:800}
-  .lead{margin-top:22px;max-width:560px;color:var(--muted);font-size:16.5px;line-height:1.75}
   .lead b{color:var(--text);font-weight:700}
   .filters{display:flex;gap:8px;flex-wrap:wrap}
   .f-btn{padding:9px 16px;border:1px solid var(--line);border-radius:11px;font-family:var(--mono);font-size:12px;
@@ -140,6 +152,7 @@
       <nav class="links" id="nav">
         <a href="#top" data-t="nav.home">Главная</a>
         <a href="#projects" data-t="nav.projects">Проекты</a>
+        <a href="news.html" data-news-link data-t="nav.news">Новости</a>
         <a href="#about" data-t="nav.about">Обо мне</a>
         <a href="#contact" data-t="nav.contact">Контакты</a>
       </nav>
@@ -158,6 +171,7 @@
     <div class="mobile" id="mobile">
       <div class="mobile-inner">
         <a href="#projects" data-t="nav.projects">Проекты</a>
+        <a href="news.html" data-news-link data-t="nav.news">Новости</a>
         <a href="#about" data-t="nav.about">Обо мне</a>
         <a href="#contact" data-t="nav.contact">Контакты</a>
         <button type="button" data-support data-t="nav.support">Поддержать</button>
@@ -167,28 +181,17 @@
 </header>
 
 <!-- ============ 01 · ГЛАВНАЯ ============ -->
-<!-- ================= ФОН: ЗАКРЕПЛЁННОЕ ВИДЕО =================
-     position:fixed — видео остаётся на месте, пока #top (пустой
-     распорщик высотой в экран) прокручивается мимо. Текст гаснет
-     и уезжает вверх при скролле, видео едва заметно наезжает
-     зумом (Ken Burns) — JS в assets/app.js. Затем секция #intro
-     (z-index выше) физически наезжает и закрывает видео.
-     Приём подсмотрен на gptunnel.ru — тот же .video-section
-     {position:fixed} + .spacer + .content-section{z-index:10}.
-     Цикл видео сшит кроссфейдом 0.4с через ffmpeg (без этого
-     на стыке конца/начала был бы заметный скачок кадра). -->
+<!-- ================= ФОН: СТАТИЧНЫЙ КАДР =================
+     Один выразительный кадр рабочего места заменяет зацикленное видео.
+     Картинка остаётся закреплённой за первым экраном, без автодвижения. -->
 <div class="hero-fixed" id="heroFixed">
-  <video class="hero-bg-img" id="heroBg" autoplay muted loop playsinline preload="auto"
-         poster="assets/video/hero-poster.jpg" aria-hidden="true">
-    <source src="assets/video/hero-loop.webm" type="video/webm">
-    <source src="assets/video/hero-loop.mp4" type="video/mp4">
-  </video>
+  <img class="hero-bg-img" id="heroBg" src="assets/video/hero-poster.jpg" alt="" fetchpriority="high" aria-hidden="true">
   <div class="hero-scrim" aria-hidden="true"></div>
 
   <div class="wrap hero-copy" id="heroCopy">
     <h1 class="title">
       <span class="grad">Dalniy</span><span class="x">X</span>
-      <span class="title-sub grad" data-t="home.titleSub">Программы, которые я делаю сам —<br>от идеи до релиза.</span>
+      <span class="title-sub grad" data-t="home.titleSub">Независимый разработчик.<br>Создаю программы для реальных задач.</span>
     </h1>
   </div>
 
@@ -215,8 +218,8 @@
     <div class="sec-head">
       <div>
         <p class="eyebrow rv"><b>02</b> &nbsp;/&nbsp; <span data-t="home.pr.eyebrow">проекты</span></p>
-        <h2 class="grad rv" data-t="home.pr.h2">Что я строю</h2>
-        <p class="sub rv" data-t="home.pr.sub">Готовые проекты — с подробностями. Остальные появляются здесь по мере того, как превращаются из идеи в работающий продукт.</p>
+        <h2 class="grad rv" data-t="home.pr.h2">Мои проекты</h2>
+        <p class="sub rv" data-t="home.pr.sub">Приложения и инструменты, которые я создаю и развиваю.</p>
       </div>
       <div class="filters rv">
         <button class="f-btn on" data-f="all" data-t="home.f.all">Все</button>
@@ -243,7 +246,7 @@
   <div class="wrap about-grid" data-scrub>
     <div>
       <p class="eyebrow rv"><b>03</b> &nbsp;/&nbsp; <span data-t="home.ab.eyebrow">обо мне</span></p>
-      <h2 class="grad rv" style="margin-top:12px;font-size:clamp(2rem,4.2vw,2.8rem)" data-t="home.ab.h2">Делаю сам.<br>Пользуюсь сам.</h2>
+      <h2 class="grad rv" style="margin-top:12px;font-size:clamp(2rem,4.2vw,2.8rem)" data-t="home.ab.h2">Об авторе</h2>
       <p class="rv" style="margin-top:22px;font-size:15.5px;line-height:1.75;color:var(--muted)" data-t="home.ab.p1">Я придумываю, собираю, тестирую и поддерживаю свои проекты сам. Мне важны простые интерфейсы, локальная работа и программы, которые не усложняют задачу сильнее, чем она того требует.</p>
 
       <div class="tags rv">
@@ -287,7 +290,7 @@
     <div class="final rv">
       <img class="final-mug" src="assets/img/support-mug.png" alt="" aria-hidden="true">
       <p class="eyebrow"><b>04</b> &nbsp;/&nbsp; <span data-t="home.fin.eyebrow">дальше</span></p>
-      <h2 class="grad" data-t="home.fin.h2">Есть идея или вопрос?</h2>
+      <h2 class="grad" data-t="home.fin.h2">Связаться со мной</h2>
       <p class="sub" data-t="home.fin.sub">Нашли баг, хотите предложить функцию или просто посмотреть, над чем я работаю — напишите. Проекты остаются бесплатными, а поддержка превращается в дополнительное время на разработку.</p>
 
       <div class="final-row">
@@ -318,6 +321,7 @@
     </div>
     <div class="links">
       <a href="#projects" data-t="nav.projects">Проекты</a>
+      <a href="news.html" data-news-link data-t="nav.news">Новости</a>
       <a href="https://github.com/dalniyx" data-link="github" target="_blank" rel="noopener">GitHub</a>
       <a href="https://t.me/dalniyx" data-link="telegram" target="_blank" rel="noopener">Telegram</a>
     </div>
@@ -390,8 +394,8 @@
   </div>
 </dialog>
 
-<script src="assets/content.js?v=20261003b" defer></script>
-<script src="assets/i18n.js?v=20261003b" defer></script>
-<script src="assets/app.js?v=20261003b" defer></script>
+<script src="assets/content.js?v=20261123a" defer></script>
+<script src="assets/i18n.js?v=20261123a" defer></script>
+<script src="assets/app.js?v=20261123a" defer></script>
 </body>
 </html>

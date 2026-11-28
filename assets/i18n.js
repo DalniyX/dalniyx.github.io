@@ -40,7 +40,9 @@
       if (v != null) el.setAttribute('aria-label', v);
     });
 
-    if (dict['home.title']) document.title = dict['home.title'];
+    /* у главной ключи home.*, у остальных страниц — свой префикс в <body data-meta="…"> (например news.title) */
+    var pre = (document.body && document.body.dataset.meta) || 'home';
+    if (dict[pre + '.title']) document.title = dict[pre + '.title'];
     /* мета-теги на текущем языке; боты JS не запускают и видят статичный
        русский <head>, а вот скопированная из адресной строки ссылка в
        мессенджере и «поделиться» в браузере берут актуальные значения */
@@ -48,9 +50,9 @@
       var el = document.querySelector(selector);
       if (el && value) el.setAttribute('content', value);
     };
-    setMeta('meta[name="description"]', dict['home.desc']);
-    setMeta('meta[property="og:title"]', dict['home.title']);
-    setMeta('meta[property="og:description"]', dict['home.ogDesc']);
+    setMeta('meta[name="description"]', dict[pre + '.desc']);
+    setMeta('meta[property="og:title"]', dict[pre + '.title']);
+    setMeta('meta[property="og:description"]', dict[pre + '.ogDesc']);
 
     var box = document.getElementById('lang');
     if (box) {
